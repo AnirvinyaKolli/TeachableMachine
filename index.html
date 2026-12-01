@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teachable Machine Vision Studio</title>
+  
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- TensorFlow.js & Teachable Machine Image Library -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation Header -->
+  <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-20">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white">Teachable Machine Classifier</h1>
+          <p class="text-xs text-slate-400">Model ID: <span class="font-mono text-indigo-400">lbmK58p5k</span></p>
+        </div>
+      </div>
+
+      <!-- Model Status Badge -->
+      <div id="status-badge" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20 transition-all">
+        <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+        <span id="status-text">Loading model...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-8">
+    
+    <!-- Friendly Error Banner (Hidden by default) -->
+    <div id="error-banner" class="hidden mb-6 p-4 rounded-2xl bg-rose-950/60 border border-rose-500/40 text-rose-200 flex items-start justify-between gap-4 shadow-lg">
+      <div class="flex items-start gap-3">
+        <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+        </svg>
+        <div>
+          <h3 id="error-title" class="text-sm font-semibold text-rose-100">Something went wrong</h3>
+          <p id="error-message" class="text-xs text-rose-300 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <button type="button" onclick="hideError()" class="p-1.5 rounded-lg text-rose-300 hover:text-white hover:bg-rose-800/40 transition" aria-label="Dismiss error">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <!-- Main Two-Column Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      
+      <!-- Left Column: Image Upload Stage -->
+      <div class="lg:col-span-6 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl">
+        
+        <!-- IMAGE UPLOAD PANEL -->
+        <div id="panel-upload" class="flex flex-col items-center">
+          <div class="w-full flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-white">Upload Image</h2>
+            <button id="clear-upload-btn" type="button" onclick="clearUploadedImage()" class="hidden text-xs font-medium text-slate-400 hover:text-rose-400 transition">
+              Clear image
+            </button>
+          </div>
+
+          <!-- Hidden File Input -->
+          <input type="file" id="file-input" accept="image/*" class="hidden" onchange="handleFileSelect(event)" />
+
+          <!-- Drag & Drop Zone -->
+          <div id="drop-zone" onclick="document.getElementById('file-input').click()"
+            class="w-full aspect-square max-w-[340px] rounded-2xl bg-slate-950 border-2 border-dashed border-slate-700 hover:border-indigo-500 hover:bg-slate-900/60 transition-all cursor-pointer flex flex-col items-center justify-center p-6 text-center relative overflow-hidden group">
+            
+            <!-- Prompt shown before image upload -->
+            <div id="upload-prompt" class="flex flex-col items-center">
+              <div class="w-14 h-14 rounded-2xl bg-slate-900 border border-slate-800 group-hover:border-indigo-500/40 group-hover:text-indigo-400 transition flex items-center justify-center mb-3 text-slate-400">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+                </svg>
+              </div>
+              <p class="text-sm font-medium text-slate-200">Drop an image here, or <span class="text-indigo-400 underline underline-offset-2">browse</span></p>
+              <p class="text-xs text-slate-500 mt-1.5">Supports JPG, PNG, WebP, GIF</p>
+            </div>
+
+            <!-- Uploaded Image Preview -->
+            <img id="uploaded-image" alt="Uploaded preview" class="hidden w-full h-full object-contain rounded-xl" />
+          </div>
+
+          <!-- Secondary Upload Button -->
+          <div class="w-full max-w-[340px] mt-5">
+            <button id="upload-btn" type="button" onclick="document.getElementById('file-input').click()" disabled
+              class="w-full py-3.5 px-5 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition-all bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white shadow-lg shadow-indigo-600/25 disabled:opacity-50 disabled:cursor-not-allowed">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+              </svg>
+              <span>Choose Image File</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Real-Time Confidence Predictions -->
+      <div class="lg:col-span-6 bg-slate-900/90 border border-slate-800 rounded-3xl p-6 shadow-xl">
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h2 class="text-base font-semibold text-white">Prediction Confidence</h2>
+            <p id="prediction-subtitle" class="text-xs text-slate-400 mt-0.5">Waiting for input...</p>
+          </div>
+          <span id="class-count-badge" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700">
+            -- Classes
+          </span>
+        </div>
+
+        <!-- Top Match Highlight Card -->
+        <div id="top-match-card" class="mb-6 p-4 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-center justify-between">
+          <div>
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-500">Top Prediction</span>
+            <div id="top-match-name" class="text-xl font-bold text-slate-300 mt-0.5">—</div>
+          </div>
+          <div id="top-match-score" class="text-2xl font-extrabold font-mono text-slate-500">0.0%</div>
+        </div>
+
+        <!-- Dynamic Class Confidence Bars Container -->
+        <div id="label-container" class="space-y-4">
+          <!-- Skeleton loaders while fetching metadata.json -->
+          <div class="animate-pulse space-y-4">
+            <div class="h-12 bg-slate-800/60 rounded-xl"></div>
+            <div class="h-12 bg-slate-800/60 rounded-xl"></div>
+            <div class="h-12 bg-slate-800/60 rounded-xl"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-900 py-5 text-center text-xs text-slate-500">
+    Powered by TensorFlow.js &amp; Google Teachable Machine • Runs 100% locally in your browser
+  </footer>
+
+  <script>
+    // Teachable Machine Model URL
+    const MODEL_BASE_URL = "https://teachablemachine.withgoogle.com/models/lbmK58p5k/";
+
+    // Application State
+    let model = null;
+    let maxPredictions = 0;
+    let classLabels = [];
+
+    // Initialize model immediately on page load
+    window.addEventListener("DOMContentLoaded", () => {
+      setupDragAndDrop();
+      loadTeachableMachineModel();
+    });
+
+    /**
+     * Fetches model.json and metadata.json and initializes the UI bars
+     */
+    async function loadTeachableMachineModel() {
+      setStatus("loading", "Loading model...");
+      try {
+        const modelURL = MODEL_BASE_URL + "model.json";
+        const metadataURL = MODEL_BASE_URL + "metadata.json";
+
+        model = await tmImage.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+        classLabels = model.getClassLabels();
+
+        // Update UI badges & build confidence bars
+        document.getElementById("class-count-badge").textContent = `${maxPredictions} ${maxPredictions === 1 ? "Class" : "Classes"}`;
+        buildPredictionBars(classLabels);
+
+        // Enable upload button
+        document.getElementById("upload-btn").disabled = false;
+
+        setStatus("ready", "Model Ready");
+        document.getElementById("prediction-subtitle").textContent = "Upload an image to classify";
+      } catch (error) {
+        console.error("Failed to load Teachable Machine model:", error);
+        setStatus("error", "Model Error");
+        showError(
+          "Unable to load Teachable Machine model",
+          "Could not fetch model.json or metadata.json from Google Teachable Machine. Please check your internet connection or verify that the model URL is publicly accessible."
+        );
+      }
+    }
+
+    /**
+     * Generates smooth progress bar elements for every class in metadata.json
+     */
+    function buildPredictionBars(labels) {
+      const container = document.getElementById("label-container");
+      container.innerHTML = "";
+
+      labels.forEach((label, index) => {
+        const row = document.createElement("div");
+        row.id = `pred-row-${index}`;
+        row.className = "p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/80 transition-colors duration-200";
+
+        row.innerHTML = `
+          <div class="flex items-center justify-between mb-2">
+            <span id="pred-label-${index}" class="text-sm font-medium text-slate-300 truncate pr-2">${escapeHTML(label)}</span>
+            <span id="pred-pct-${index}" class="text-sm font-mono font-semibold text-slate-400">0.0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+            <div id="pred-bar-${index}" class="h-full rounded-full bg-slate-600 transition-all duration-150 ease-out" style="width: 0%"></div>
+          </div>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    /**
+     * Runs model.predict() on an HTMLImageElement and updates UI bars
+     */
+    async function runPrediction(imageSource) {
+      if (!model) return;
+      try {
+        const predictions = await model.predict(imageSource);
+
+        // Identify highest probability class
+        let topIndex = 0;
+        let highestProb = -1;
+        for (let i = 0; i < predictions.length; i++) {
+          if (predictions[i].probability > highestProb) {
+            highestProb = predictions[i].probability;
+            topIndex = i;
+          }
+        }
+
+        // Update Top Prediction Highlight Card
+        const topClass = predictions[topIndex];
+        const topPct = (topClass.probability * 100).toFixed(1);
+        const topCard = document.getElementById("top-match-card");
+        const topNameEl = document.getElementById("top-match-name");
+        const topScoreEl = document.getElementById("top-match-score");
+
+        topCard.className = "mb-6 p-4 rounded-2xl bg-indigo-950/40 border border-indigo-500/40 flex items-center justify-between transition-all";
+        topNameEl.textContent = topClass.className;
+        topNameEl.className = "text-xl font-bold text-white mt-0.5";
+        topScoreEl.textContent = `${topPct}%`;
+        topScoreEl.className = "text-2xl font-extrabold font-mono text-indigo-400";
+
+        // Update Individual Confidence Bars
+        for (let i = 0; i < predictions.length; i++) {
+          const prob = predictions[i].probability;
+          const pctString = (prob * 100).toFixed(1) + "%";
+          const isTop = i === topIndex && prob > 0.01;
+
+          const rowEl = document.getElementById(`pred-row-${i}`);
+          const labelEl = document.getElementById(`pred-label-${i}`);
+          const pctEl = document.getElementById(`pred-pct-${i}`);
+          const barEl = document.getElementById(`pred-bar-${i}`);
+
+          pctEl.textContent = pctString;
+          barEl.style.width = `${Math.max(prob * 100, 0)}%`;
+
+          if (isTop) {
+            rowEl.className = "p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/40 transition-colors duration-200";
+            labelEl.className = "text-sm font-semibold text-white truncate pr-2";
+            pctEl.className = "text-sm font-mono font-bold text-indigo-300";
+            barEl.className = "h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-150 ease-out";
+          } else {
+            rowEl.className = "p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/80 transition-colors duration-200";
+            labelEl.className = "text-sm font-medium text-slate-300 truncate pr-2";
+            pctEl.className = "text-sm font-mono font-semibold text-slate-400";
+            barEl.className = "h-full rounded-full bg-slate-600 transition-all duration-150 ease-out";
+          }
+        }
+      } catch (err) {
+        console.error("Prediction error:", err);
+      }
+    }
+
+    /**
+     * Configures Drag-and-Drop listeners on the drop zone
+     */
+    function setupDragAndDrop() {
+      const dropZone = document.getElementById("drop-zone");
+
+      ["dragenter", "dragover", "dragleave", "drop"].forEach(eventName => {
+        dropZone.addEventListener(eventName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+      });
+
+      ["dragenter", "dragover"].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => {
+          dropZone.classList.add("border-indigo-500", "bg-indigo-950/20");
+        });
+      });
+
+      ["dragleave", "drop"].forEach(eventName => {
+        dropZone.addEventListener(eventName, () => {
+          dropZone.classList.remove("border-indigo-500", "bg-indigo-950/20");
+        });
+      });
+
+      dropZone.addEventListener("drop", (e) => {
+        const files = e.dataTransfer.files;
+        if (files && files.length > 0) {
+          processUploadedFile(files[0]);
+        }
+      });
+    }
+
+    /**
+     * Handles standard file input selection
+     */
+    function handleFileSelect(event) {
+      const files = event.target.files;
+      if (files && files.length > 0) {
+        processUploadedFile(files[0]);
+      }
+    }
+
+    /**
+     * Validates, previews, and classifies an uploaded image file
+     */
+    function processUploadedFile(file) {
+      hideError();
+
+      if (!file.type.startsWith("image/")) {
+        showError("Invalid File Type", "Please upload a valid image file (such as JPG, PNG, or WebP).");
+        return;
+      }
+
+      if (!model) {
+        showError("Model Still Loading", "Please wait a moment for the Teachable Machine model to finish loading.");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const imgEl = document.getElementById("uploaded-image");
+        imgEl.onload = async () => {
+          document.getElementById("upload-prompt").classList.add("hidden");
+          imgEl.classList.remove("hidden");
+          document.getElementById("clear-upload-btn").classList.remove("hidden");
+          document.getElementById("prediction-subtitle").textContent = `Classified: ${file.name}`;
+          await runPrediction(imgEl);
+        };
+        imgEl.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    /**
+     * Clears the uploaded image and resets the upload dropzone
+     */
+    function clearUploadedImage() {
+      const imgEl = document.getElementById("uploaded-image");
+      imgEl.src = "";
+      imgEl.classList.add("hidden");
+      document.getElementById("upload-prompt").classList.remove("hidden");
+      document.getElementById("clear-upload-btn").classList.add("hidden");
+      document.getElementById("file-input").value = "";
+      document.getElementById("prediction-subtitle").textContent = "Upload an image to classify";
+      resetPredictionsUI();
+    }
+
+    /**
+     * Resets confidence bars back to 0%
+     */
+    function resetPredictionsUI() {
+      const topCard = document.getElementById("top-match-card");
+      topCard.className = "mb-6 p-4 rounded-2xl bg-slate-950/90 border border-slate-800 flex items-center justify-between";
+      document.getElementById("top-match-name").textContent = "—";
+      document.getElementById("top-match-name").className = "text-xl font-bold text-slate-300 mt-0.5";
+      document.getElementById("top-match-score").textContent = "0.0%";
+      document.getElementById("top-match-score").className = "text-2xl font-extrabold font-mono text-slate-500";
+
+      if (classLabels.length > 0) {
+        buildPredictionBars(classLabels);
+      }
+    }
+
+    /**
+     * Updates top-right model status indicator pill
+     */
+    function setStatus(state, text) {
+      const badge = document.getElementById("status-badge");
+      const dot = document.getElementById("status-dot");
+      const label = document.getElementById("status-text");
+      label.textContent = text;
+
+      if (state === "loading") {
+        badge.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/20";
+        dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+      } else if (state === "ready") {
+        badge.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/20";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      } else if (state === "error") {
+        badge.className = "inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium bg-rose-500/10 text-rose-300 border border-rose-500/20";
+        dot.className = "w-2 h-2 rounded-full bg-rose-400";
+      }
+    }
+
+    function showError(title, message) {
+      document.getElementById("error-title").textContent = title;
+      document.getElementById("error-message").textContent = message;
+      document.getElementById("error-banner").classList.remove("hidden");
+    }
+
+    function hideError() {
+      document.getElementById("error-banner").classList.add("hidden");
+    }
+
+    function escapeHTML(str) {
+      const div = document.createElement("div");
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
