@@ -112,17 +112,6 @@
             <!-- Uploaded Image Preview -->
             <img id="uploaded-image" alt="Uploaded preview" class="hidden w-full h-full object-contain rounded-xl" />
           </div>
-
-          <!-- Secondary Upload Button -->
-          <div class="w-full max-w-[340px] mt-5">
-            <button id="upload-btn" type="button" onclick="document.getElementById('file-input').click()" disabled
-              class="w-full py-3.5 px-5 rounded-2xl font-semibold text-sm flex items-center justify-center gap-2 transition-all bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white shadow-lg shadow-indigo-600/25 disabled:opacity-50 disabled:cursor-not-allowed">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-              </svg>
-              <span>Choose Image File</span>
-            </button>
-          </div>
         </div>
 
       </div>
@@ -198,9 +187,6 @@
         // Update UI badges & build confidence bars
         document.getElementById("class-count-badge").textContent = `${maxPredictions} ${maxPredictions === 1 ? "Class" : "Classes"}`;
         buildPredictionBars(classLabels);
-
-        // Enable upload button
-        document.getElementById("upload-btn").disabled = false;
 
         setStatus("ready", "Model Ready");
         document.getElementById("prediction-subtitle").textContent = "Upload an image to classify";
